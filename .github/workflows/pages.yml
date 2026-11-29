@@ -1,0 +1,37 @@
+name: Publish approved documentary
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: documentary-pages
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Retrieve approved original videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/media
+          gh release download final-media-v1 --pattern 'VIDEO_*.mp4' --dir site/media
+          cd site
+          sha256sum --check ../media.sha256
+          test "$(find media -type f | wc -l)" -eq 5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: release
+        uses: actions/deploy-pages@v4
